@@ -20,6 +20,11 @@ Optional:
     - ssh_authorized_key (block):
         - description (optional)
         - key (required)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -43,6 +48,37 @@ EOT
       description = optional(string)
       key         = string
     })))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.storage_account_local_users : (
+        can(regex("^[a-z0-9]{3,64}$", v.name))
+      )
+    ])
+    error_message = "must be between 3 and 64 characters in length, use numbers and lower-case letters only"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.storage_account_local_users : (
+        v.permission_scope == null || alltrue([for item in v.permission_scope : (contains(["blob", "file"], item.service))])
+      )
+    ])
+    error_message = "must be one of: blob, file"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.storage_account_local_users : (
+        v.permission_scope == null || alltrue([for item in v.permission_scope : (length(item.resource_name) > 0)])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  # Note: 3 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
